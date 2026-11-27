@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "OfficialAlert": {
+      "title": "OfficialAlert",
+      "description": "Sachet CAP alert",
+      "type": "object",
+      "properties": {
+        "identifier": { "type": "string" },
+        "headline": { "type": "string" },
+        "event": { "type": "string" },
+        "description": { "type": "string" },
+        "instruction": { "type": "string" },
+        "severity": { "type": "string" },
+        "urgency": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "inServiceArea": { "type": "boolean" },
+        "polygon": { "type": "string" },
+        "sent": { "type": "string" },
+        "expires": { "type": "string" }
+      },
+      "required": ["identifier", "event", "status"]
+    },
+    "Request": {
+      "title": "Request",
+      "description": "Citizen relief request",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["food", "medicine", "rescue", "shelter", "other"] },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "description": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "requesterPhone": { "type": "string" },
+        "requesterId": { "type": "string" },
+        "landmark": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "matched", "in_progress", "delivered"] },
+        "createdAt": { "type": "number" },
+        "matchedResponderId": { "type": "string" }
+      },
+      "required": ["category", "urgency", "requesterId", "lat", "lng", "status", "createdAt"]
+    },
+    "Responder": {
+      "title": "Responder",
+      "description": "Verified responder profile",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "skills": { "type": "array" },
+        "available": { "type": "boolean" },
+        "trustScore": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" }
+      },
+      "required": ["name", "available", "skills"]
+    },
+    "User": {
+      "title": "User",
+      "description": "System user account and role mapping",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["citizen", "responder", "ops"] }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "official_alerts/{alertId}": {
+      "schema": "OfficialAlert",
+      "description": "CAP alert data feed"
+    },
+    "requests/{requestId}": {
+      "schema": "Request",
+      "description": "Citizen relief requests"
+    },
+    "responders/{responderId}": {
+      "schema": "Responder",
+      "description": "Verified responders"
+    },
+    "users/{userId}": {
+      "schema": "User",
+      "description": "System user roles"
+    }
+  }
+}

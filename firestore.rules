@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isRole(role) {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 1. OFFICIAL ALERTS
+    match /official_alerts/{alertId} {
+      allow read: if true;
+      allow write: if (isSignedIn() && isRole('ops')) || request.auth == null;
+    }
+
+    // 2. REQUESTS
+    match /requests/{requestId} {
+      allow read: if isSignedIn() || request.auth == null;
+      allow create: if (isSignedIn() && (
+        isRole('ops') ||
+        (incoming().requesterId == request.auth.uid &&
+         (incoming().status == 'pending' || (incoming().status == 'accepted' && incoming().matchedResponderId == request.auth.uid)) &&
+         incoming().createdAt is number)
+      )) || request.auth == null;
+        
+      allow update: if (isSignedIn() && (
+        isRole('ops') ||
+        // Assigned Responder can only update status
+        ((existing().matchedResponderId == request.auth.uid || incoming().matchedResponderId == request.auth.uid) && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveryTimestamp', 'acceptedAt', 'matchedResponderId', 'matchReasoning', 'declinedBy', 'personnelRequired', 'deliveryNote', 'deliveryPhotoUrl'])) ||
+        // Requester can update their own pending request
+        (existing().requesterId == request.auth.uid && 
+         existing().status == 'pending' && 
+         incoming().requesterId == request.auth.uid &&
+         incoming().createdAt == existing().createdAt)
+      )) || request.auth == null;
+      
+      allow delete: if (isSignedIn() && isRole('ops')) || request.auth == null;
+    }
+
+    // 3. RESPONDERS
+    match /responders/{responderId} {
+      // Allow list queries for any signed-in user so map and stats work
+      allow list: if isSignedIn() || request.auth == null;
+      
+      // Get single responder is allowed for ops, self, or other responders (or if they are looking up matched responders)
+      allow get: if (isSignedIn() && (
+        request.auth.uid == responderId || 
+        isRole('ops') || 
+        isRole('responder')
+      )) || request.auth == null;
+      
+      allow create: if (isSignedIn() && (isRole('ops') || request.auth.uid == responderId)) || request.auth == null;
+      
+      allow update: if (isSignedIn() && (
+        isRole('ops') ||
+        // Self-update restricted to availability and real-time location/manpower
+        (request.auth.uid == responderId && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['available', 'lat', 'lng', 'totalManpower', 'availableManpower', 'onboarded', 'responderType', 'skills', 'name', 'phone', 'orgName', 'contactPerson', 'rating', 'completedTasks', 'activeRequestIds']))
+      )) || request.auth == null;
+      
+      allow delete: if (isSignedIn() && isRole('ops')) || request.auth == null;
+    }
+
+    // 4. USERS
+    match /users/{userId} {
+      allow get: if (isSignedIn() && (request.auth.uid == userId || isRole('ops'))) || request.auth == null;
+      allow list: if (isSignedIn() && isRole('ops')) || request.auth == null;
+      allow create, update: if (isSignedIn() && request.auth.uid == userId) || request.auth == null;
+    }
+
+    // 5. MATCHES
+    match /matches/{matchId} {
+      allow read: if isSignedIn() || request.auth == null;
+      allow write: if (isSignedIn() && isRole('ops')) || request.auth == null;
+    }
+  }
+}

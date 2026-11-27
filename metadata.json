@@ -1,0 +1,9 @@
+{
+  "name": "RelayAid",
+  "description": "Real-time disaster relief coordination for citizens, volunteers, NGOs, and operations staff, with India's NDMA Sachet alert feed.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}
